@@ -7,6 +7,7 @@ import {
 } from '@/config/seeds/quests-categories-seed'
 import { AppError } from '@/errors/app-error'
 import { type Skillset } from '@/config/seeds/skillsets-seed'
+import type { Quest } from './quests.types'
 
 import type { FastifyInstance } from 'fastify'
 import type { QuestBeatmap, PpBySkillset } from './quests.types'
@@ -28,24 +29,22 @@ class QuestsApplication {
             categoryId,
         )
 
-        console.log(userQuests)
-
         const userQuestsExpired = await this.hasExpiredQuests(userQuests)
 
-        if (userQuestsExpired || ignoreQuestsExpiration) {
+        if (userQuestsExpired || ignoreQuestsExpiration || userQuests.length < 1) {
             const category = getQuestCategoryByCode(categoryCode)
             if (!category) throw new Error(`Category with code ${categoryCode} not found`)
 
-            const beatmapsIds = await this.generateUserQuests(userId, category)
+            const quests = await this.generateUserQuests(userId, category)
 
-            await this.replaceUserQuestsDB(userId, categoryId, beatmapsIds)
+            await this.replaceUserQuestsDB(userId, categoryId, quests)
         } else {
             console.log('quests are not expired')
             return userQuests
         }
     }
 
-    async generateUserQuests(userId: number, category: Category) {
+    async generateUserQuests(userId: number, category: Category): Promise<Quest[]> {
         const maxQuestsPP = this.app.modules.quests.service.getQuestCategoryAveragePP(category)
 
         const beatmaps = await this.selectUserQuestBeatmaps(userId, maxQuestsPP, category)
@@ -66,10 +65,14 @@ class QuestsApplication {
             this.app.modules.beatmaps.service.getBMComboDifficulty,
         )
 
-        console.log(quests[0])
-
         console.log('Result:', quests)
-        return beatmaps.map((beatmap) => beatmap.beatmapBody.beatmapId)
+        return quests.map((quest) => ({
+            beatmapId: quest.beatmapId,
+            requirements: {
+                combo: quest.combo,
+                acc: null,
+            },
+        }))
     }
 
     async selectUserQuestBeatmaps(userId: number, maxQuestsPP: number, category: Category) {
@@ -94,16 +97,15 @@ class QuestsApplication {
         )
     }
 
-    async replaceUserQuestsDB(userId: number, categoryId: number, beatmapsIds: number[]) {
+    async replaceUserQuestsDB(userId: number, categoryId: number, quests: Quest[]) {
         return await this.app.db.transaction(async (tx) => {
             const txQuestRepository = new this.app.modules.quests.RepositoryClass(tx)
             const txQuestsService = new this.app.modules.quests.ServiceClass(txQuestRepository)
 
-            await txQuestRepository.deleteAllUserQuests(userId, categoryId)
-            const quests = await txQuestsService.saveQuestsDB(beatmapsIds, categoryId)
-            const questsIds = quests.map((quest) => quest.id)
-            const userQuests = await txQuestRepository.assignQuestsToUser(userId, questsIds)
-            console.log(userQuests)
+            await txQuestRepository.deleteUserQuestsByCategory(userId, categoryId)
+            const savedQuests = await txQuestsService.saveQuestsDB(quests, categoryId)
+            const questsIds = savedQuests.map((quest) => quest.id)
+            await txQuestRepository.assignQuestsToUser(userId, questsIds)
         })
     }
 

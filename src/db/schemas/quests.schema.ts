@@ -1,5 +1,6 @@
-import { pgTable, serial, text, integer, timestamp } from 'drizzle-orm/pg-core'
+import { pgTable, serial, text, integer, jsonb, timestamp } from 'drizzle-orm/pg-core'
 import { mapsetsBeatmaps, questCategories } from './schema'
+import type { QuestRequirements } from '@/modules/quests/quests.types'
 
 export const quests = pgTable('quests', {
     id: serial('id').primaryKey(),
@@ -15,6 +16,8 @@ export const quests = pgTable('quests', {
             onDelete: 'restrict',
         })
         .notNull(),
+
+    requirements: jsonb('requirements').$type<QuestRequirements>(),
 
     expiresAt: timestamp({ withTimezone: true }).notNull(),
 

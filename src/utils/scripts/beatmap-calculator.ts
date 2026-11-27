@@ -23,7 +23,7 @@ class BeatmapCalculator {
             false,
             amount,
             startId,
-            parsedExtraCondition,
+            parsedExtraCondition ?? [],
         )
 
         if (uncalculatedBeatmaps.length === 0) {

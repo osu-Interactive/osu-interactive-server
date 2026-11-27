@@ -10,12 +10,15 @@ import {
 import type { DBExecutor } from '@/shared/types/db.types'
 import type { QuestCategory } from '@/config/seeds/quests-categories-seed'
 import type { Skillset } from '@/config/seeds/skillsets-seed'
+import {Quest} from "@/modules/quests/quests.types";
 
 class QuestsRepository {
     constructor(private readonly db: DBExecutor) {}
 
     getQuestById(questId: number) {
-        return this.db.select().from(userQuests).where(eq(userQuests.id, questId))
+        return this.db.query.quests.findFirst({
+            where: eq(quests.id, questId),
+        })
     }
 
     setQuestsCategories(categories: readonly QuestCategory[]) {
@@ -93,12 +96,13 @@ class QuestsRepository {
         return results
     }
 
-    createQuests(beatmapsIds: number[], categoryId: number, expiresAt: Date) {
+    createQuests(builtQuests: Quest[], categoryId: number, expiresAt: Date) {
         let values = []
 
-        for (const beatmapId of beatmapsIds) {
+        for (const quest of builtQuests) {
             values.push({
-                beatmapId,
+                beatmapId: quest.beatmapId,
+                requirements: quest.requirements,
                 title: 'placeholder',
                 categoryId: categoryId,
                 expiresAt,
@@ -117,7 +121,7 @@ class QuestsRepository {
         return this.db.insert(userQuests).values(values).returning()
     }
 
-    deleteAllUserQuests(userId: number, categoryId: number) {
+    deleteUserQuestsByCategory(userId: number, categoryId: number) {
         return this.db
             .delete(userQuests)
             .where(

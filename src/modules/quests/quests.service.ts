@@ -3,7 +3,7 @@ import questConfig from '@/config/quests.config'
 import { average } from '@/utils/math'
 
 import type QuestsRepository from '@/modules/quests/quests.repository'
-import type { QuestBeatmap } from './quests.types'
+import type { Quest, QuestBeatmap } from './quests.types'
 import type { PpBySkillset } from './quests.types'
 type BeatmapId = QuestBeatmap['beatmapId']
 
@@ -38,11 +38,11 @@ class QuestsService {
                 excludedBeatmapIds,
             )
 
-            if (!quest || !quest.id) {
+            if (!quest || !quest.beatmapId) {
                 throw new Error('Quest generation failed')
             }
 
-            quests.push({ [skillset]: quest.id, combo: quest.combo })
+            quests.push({ skillset, beatmapId, combo: quest.combo })
         }
 
         return quests
@@ -58,16 +58,16 @@ class QuestsService {
 
         excludedBeatmapIds.push(beatmapId)
 
-        return { id: beatmapId, combo: res.combo }
+        return { beatmapId, combo: res.combo }
     }
 
     async initQuestsCategories() {
         await this.questsRepository.setQuestsCategories(questsCategories)
     }
 
-    saveQuestsDB(beatmapIds: number[], categoryId: number) {
+    saveQuestsDB(quests: Quest[], categoryId: number) {
         const expiresAt = new Date(Date.now() + questConfig.lifetime * 1000)
-        return this.questsRepository.createQuests(beatmapIds, categoryId, expiresAt)
+        return this.questsRepository.createQuests(quests, categoryId, expiresAt)
     }
 
     /**
