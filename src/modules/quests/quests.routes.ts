@@ -10,8 +10,12 @@ const getUserQuestsBodySchema = z.object({
     categoryCode: z.number().int(),
 })
 
+export const evaluateQuestParamsSchema = z.object({
+    id: z.coerce.number().int().positive(),
+})
+
 export default async function questsRoutes(app: FastifyInstance) {
-    const questCompletionService = new QuestCompletionService()
+    const questCompletionService = new QuestCompletionService(app.modules.quests.repository)
 
     app.withTypeProvider<ZodTypeProvider>().post(
         '/',
@@ -35,7 +39,24 @@ export default async function questsRoutes(app: FastifyInstance) {
         return app.modules.quests.repository.getQuestsCategories()
     })
 
-    app.get('/:id/evaluate', async (_, reply) => {
-        await questCompletionService.evaluateQuestsCompletion()
-    })
+    app.withTypeProvider<ZodTypeProvider>().post(
+        '/:id/evaluate',
+        {
+            preHandler: authMiddleware,
+            schema: {
+                params: evaluateQuestParamsSchema,
+            },
+        },
+        async (req) => {
+            const questId = req.params.id
+
+            const user = await app.modules.user.repository.getById(req.user.id)
+
+            if (!user) {
+                throw new Error('User not found')
+            }
+
+            await questCompletionService.evaluateQuestsCompletion(user.osuId, questId)
+        },
+    )
 }

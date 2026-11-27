@@ -65,9 +65,9 @@ class QuestsService {
         await this.questsRepository.setQuestsCategories(questsCategories)
     }
 
-    saveUserQuests(userId: number, beatmapIds: number[], categoryId: number) {
+    saveQuestsDB(beatmapIds: number[], categoryId: number) {
         const expiresAt = new Date(Date.now() + questConfig.lifetime * 1000)
-        return this.questsRepository.setUserQuests(userId, beatmapIds, categoryId, expiresAt)
+        return this.questsRepository.createQuests(beatmapIds, categoryId, expiresAt)
     }
 
     /**

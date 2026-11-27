@@ -1,5 +1,11 @@
-import { sql, eq, and, gte, notInArray } from 'drizzle-orm'
-import { questCategories, beatmapSkillsets, userQuests, mapsetsBeatmaps } from '@/db/schemas/schema'
+import { sql, eq, and, gte, notInArray, inArray, getTableColumns } from 'drizzle-orm'
+import {
+    questCategories,
+    beatmapSkillsets,
+    userQuests,
+    mapsetsBeatmaps,
+    quests,
+} from '@/db/schemas/schema'
 
 import type { DBExecutor } from '@/shared/types/db.types'
 import type { QuestCategory } from '@/config/seeds/quests-categories-seed'
@@ -7,6 +13,10 @@ import type { Skillset } from '@/config/seeds/skillsets-seed'
 
 class QuestsRepository {
     constructor(private readonly db: DBExecutor) {}
+
+    getQuestById(questId: number) {
+        return this.db.select().from(userQuests).where(eq(userQuests.id, questId))
+    }
 
     setQuestsCategories(categories: readonly QuestCategory[]) {
         return this.db
@@ -83,12 +93,11 @@ class QuestsRepository {
         return results
     }
 
-    setUserQuests(userId: number, beatmapsIds: number[], categoryId: number, expiresAt: Date) {
+    createQuests(beatmapsIds: number[], categoryId: number, expiresAt: Date) {
         let values = []
 
         for (const beatmapId of beatmapsIds) {
             values.push({
-                userId,
                 beatmapId,
                 title: 'placeholder',
                 categoryId: categoryId,
@@ -96,13 +105,33 @@ class QuestsRepository {
             })
         }
 
-        return this.db.insert(userQuests).values(values)
+        return this.db.insert(quests).values(values).returning()
+    }
+
+    assignQuestsToUser(userId: number, questsIds: number[]) {
+        const values = questsIds.map((questId) => ({
+            userId,
+            questId,
+        }))
+
+        return this.db.insert(userQuests).values(values).returning()
     }
 
     deleteAllUserQuests(userId: number, categoryId: number) {
         return this.db
             .delete(userQuests)
-            .where(and(eq(userQuests.userId, userId), eq(userQuests.categoryId, categoryId)))
+            .where(
+                and(
+                    eq(userQuests.userId, userId),
+                    inArray(
+                        userQuests.questId,
+                        this.db
+                            .select({ id: quests.id })
+                            .from(quests)
+                            .where(eq(quests.categoryId, categoryId)),
+                    ),
+                ),
+            )
     }
 
     async getQuestCategoryByCode(code: number) {
@@ -119,9 +148,12 @@ class QuestsRepository {
 
     getUserQuests(userId: number, categoryId: number) {
         return this.db
-            .select()
-            .from(userQuests)
-            .where(and(eq(userQuests.userId, userId), eq(userQuests.categoryId, categoryId)))
+            .select({
+                ...getTableColumns(quests),
+            })
+            .from(quests)
+            .innerJoin(userQuests, eq(quests.id, userQuests.questId))
+            .where(and(eq(userQuests.userId, userId), eq(quests.categoryId, categoryId)))
     }
 }
 

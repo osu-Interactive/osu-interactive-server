@@ -16,5 +16,7 @@ export const quests = pgTable('quests', {
         })
         .notNull(),
 
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+
     createdAt: timestamp('created_at').defaultNow().notNull(),
 })

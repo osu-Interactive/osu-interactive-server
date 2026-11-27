@@ -11,7 +11,7 @@ import { type Skillset } from '@/config/seeds/skillsets-seed'
 import type { FastifyInstance } from 'fastify'
 import type { QuestBeatmap, PpBySkillset } from './quests.types'
 
-const ignoreQuestsExpiration = true
+const ignoreQuestsExpiration = false
 
 class QuestsApplication {
     private readonly beatmapsSelector: BeatmapsSelector
@@ -27,6 +27,8 @@ class QuestsApplication {
             userId,
             categoryId,
         )
+
+        console.log(userQuests)
 
         const userQuestsExpired = await this.hasExpiredQuests(userQuests)
 
@@ -95,10 +97,13 @@ class QuestsApplication {
     async replaceUserQuestsDB(userId: number, categoryId: number, beatmapsIds: number[]) {
         return await this.app.db.transaction(async (tx) => {
             const txQuestRepository = new this.app.modules.quests.RepositoryClass(tx)
-            await txQuestRepository.deleteAllUserQuests(userId, categoryId)
-
             const txQuestsService = new this.app.modules.quests.ServiceClass(txQuestRepository)
-            await txQuestsService.saveUserQuests(userId, beatmapsIds, categoryId)
+
+            await txQuestRepository.deleteAllUserQuests(userId, categoryId)
+            const quests = await txQuestsService.saveQuestsDB(beatmapsIds, categoryId)
+            const questsIds = quests.map((quest) => quest.id)
+            const userQuests = await txQuestRepository.assignQuestsToUser(userId, questsIds)
+            console.log(userQuests)
         })
     }
 
