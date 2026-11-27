@@ -17,7 +17,7 @@ export const quests = pgTable('quests', {
         })
         .notNull(),
 
-    requirements: jsonb('requirements').$type<QuestRequirements>(),
+    requirements: jsonb('requirements').$type<QuestRequirements>().notNull(),
 
     expiresAt: timestamp({ withTimezone: true }).notNull(),
 

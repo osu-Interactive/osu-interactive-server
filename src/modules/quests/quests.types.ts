@@ -8,7 +8,7 @@ export type Quest = {
 }
 
 export type QuestRequirements = {
-    combo: 'max' | number | null
+    combo: number | null
     acc: number | null
 }
 
